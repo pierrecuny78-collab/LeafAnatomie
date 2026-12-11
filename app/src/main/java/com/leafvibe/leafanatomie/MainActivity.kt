@@ -18,10 +18,48 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
 MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF9B5546))){Scaffold(topBar={TopAppBar(title={Column { Text("LeafAnatomie"); Text("Atlas du corps humain", style=MaterialTheme.typography.labelSmall) }})}){p->LazyColumn(Modifier.fillMaxSize().padding(p).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
 item{Text("Comprendre le corps humain",style=MaterialTheme.typography.headlineSmall);Text("Explore les grands systèmes, apprends les fonctions des organes et révise les notions essentielles.")}
 item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Atlas","Favoris","Quiz").forEach{FilterChip(selected=tab==it,onClick={tab=it},label={Text(it)})}}}
-if(tab=="Quiz"){item{val questions=listOf(Triple("Quel organe propulse le sang ?","Le cœur",listOf("Le foie","Le cœur","Les poumons")),Triple("Quel organe assure les échanges gazeux ?","Les poumons",listOf("Les reins","Les poumons","L’estomac")),Triple("Quel organe commande une grande partie du système nerveux ?","Le cerveau",listOf("Le cerveau","Le pancréas","La rate")),Triple("Quel organe filtre le sang pour produire l’urine ?","Les reins",listOf("Le foie","Les reins","La peau")),Triple("Quel est le plus grand organe du corps humain ?","La peau",listOf("Le cœur","La peau","Le cerveau")));var index by remember{mutableStateOf(0)};var score by remember{mutableStateOf(0)};var answer by remember{mutableStateOf("")};Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Quiz du corps humain",style=MaterialTheme.typography.titleLarge);if(index<questions.size){val q=questions[index];Text("Question ${index+1} / ${questions.size}");Text(q.first);q.third.forEach{choice->Row{RadioButton(selected=answer==choice,onClick={answer=choice});Text(choice,Modifier.padding(top=12.dp))}};if(answer.isNotEmpty()){Text(if(answer==q.second)"Bonne réponse !" else "Réponse attendue : ${q.second}");Button(onClick={val total=score+(if(answer==q.second)1 else 0);if(index==questions.lastIndex)prefs.edit().putInt("best_quiz",maxOf(prefs.getInt("best_quiz",0),total)).apply();score=total;answer="";index++}){Text(if(index==questions.lastIndex)"Voir le résultat" else "Question suivante")}}}else{Text("Résultat : $score / ${questions.size}",style=MaterialTheme.typography.headlineSmall);Text("Meilleur score : ${prefs.getInt("best_quiz",0)} / ${questions.size}");Button(onClick={index=0;score=0;answer=""}){Text("Recommencer")}}}}}}
-else{item{OutlinedTextField(q,{q=it},Modifier.fillMaxWidth(),label={Text("Rechercher un organe ou un système")},singleLine=true)}
+if(tab=="Quiz"){item{QuizPanel("Quiz du corps humain",listOf(QuizQuestion("Quel organe propulse le sang ?","Le cœur",listOf("Le foie","Le cœur","Les poumons")),QuizQuestion("Quel organe assure les échanges gazeux ?","Les poumons",listOf("Les reins","Les poumons","L’estomac")),QuizQuestion("Quel organe commande une grande partie du système nerveux ?","Le cerveau",listOf("Le cerveau","Le pancréas","La rate")),QuizQuestion("Quel organe filtre le sang pour produire l’urine ?","Les reins",listOf("Le foie","Les reins","La peau")),QuizQuestion("Quel est le plus grand organe du corps humain ?","La peau",listOf("Le cœur","La peau","Le cerveau"))),prefs)}}else{item{OutlinedTextField(q,{q=it},Modifier.fillMaxWidth(),label={Text("Rechercher un organe ou un système")},singleLine=true)}
 val shown=if(tab=="Favoris")list.filter{fav.contains(it.name)}else list
 items(shown){t->ElevatedCard(onClick={chosen=t},modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(14.dp)){Column(Modifier.weight(1f)){Text(t.name,style=MaterialTheme.typography.titleMedium);Text(t.desc,style=MaterialTheme.typography.bodyMedium)};TextButton(onClick={fav=if(fav.contains(t.name))fav-t.name else fav+t.name;prefs.edit().putStringSet("favorites",fav).apply()}){Text(if(fav.contains(t.name))"★" else "☆")}}}}
 }
 chosen?.let{t->item{ElevatedCard{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(t.name,style=MaterialTheme.typography.titleLarge);Text(t.desc);Text("Fiche à compléter : schéma annoté, localisation, rôle, fonctionnement, vocabulaire, sources pédagogiques et quiz.");OutlinedButton(onClick={chosen=null}){Text("Retour à l'atlas")}}}}}
 }}}}
+
+
+private data class QuizQuestion(val prompt:String,val answer:String,val choices:List<String>)
+@Composable
+private fun QuizPanel(title:String,questions:List<QuizQuestion>,prefs:android.content.SharedPreferences){
+ var index by remember{mutableStateOf(0)}
+ var score by remember{mutableStateOf(0)}
+ var selected by remember{mutableStateOf("")}
+ Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Text(title,style=MaterialTheme.typography.titleLarge)
+  if(index<questions.size){
+   val question=questions[index]
+   Text("Question ${index+1} / ${questions.size}")
+   Text(question.prompt)
+   question.choices.forEach{choice->
+    Row{
+     RadioButton(selected=selected==choice,onClick={selected=choice})
+     Text(choice,Modifier.padding(top=12.dp))
+    }
+   }
+   if(selected.isNotEmpty()){
+    Text(if(selected==question.answer)"Bonne réponse !" else "Réponse attendue : ${question.answer}")
+    Button(onClick={
+     val updated=score+(if(selected==question.answer)1 else 0)
+     score=updated
+     prefs.edit().putInt("best_quiz",maxOf(prefs.getInt("best_quiz",0),updated)).apply()
+     selected=""
+     index++
+    }){
+     Text(if(index==questions.lastIndex)"Voir le résultat" else "Question suivante")
+    }
+   }
+  }else{
+   Text("Résultat : $score / ${questions.size}",style=MaterialTheme.typography.headlineSmall)
+   Text("Meilleur score : ${prefs.getInt("best_quiz",0)} / ${questions.size}")
+   Button(onClick={index=0;score=0;selected=""}){Text("Recommencer")}
+  }
+ }
+}
